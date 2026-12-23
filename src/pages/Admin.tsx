@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { EmptyState, ErrorNote, LoadingNote, StatusBadge } from "../components/ui";
+import { EmptyState, ErrorNote, LoadingNote, PageHeader, SectionTitle, StatusBadge } from "../components/ui";
+import { I } from "../components/icons";
 import { money, type Product } from "../types";
+import { StoreAvatar } from "../components/art";
 
 interface SellerRow {
   id: number;
@@ -73,36 +75,40 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
 
   return (
     <div className="animate-rise">
-      <h1 className="font-display text-3xl sm:text-4xl">Admin console</h1>
-      <p className="mt-1 text-sm text-ink-soft">
+      <PageHeader kicker={<span className="inline-flex items-center gap-1.5"><I.shield className="h-4 w-4" /> Operations</span>} title="Admin console">
         Approvals, moderation, marketplace fees and seller payouts.
-      </p>
+      </PageHeader>
 
       {overview && (
         <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {(
             [
-              ["Users", overview.users],
-              ["Sellers", overview.sellers],
-              ["Products", overview.products],
-              ["Orders", overview.orders],
+              [I.users, "Users", overview.users],
+              [I.store, "Sellers", overview.sellers],
+              [I.box, "Products", overview.products],
+              [I.package, "Orders", overview.orders],
             ] as const
-          ).map(([label, value]) => (
-            <div key={label} className="card p-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
-              <p className="font-display mt-1 text-2xl">{value}</p>
+          ).map(([Icon, label, value]) => (
+            <div key={label} className="stat">
+              <p className="stat-label flex items-center gap-1.5">
+                <Icon className="h-3.5 w-3.5 text-brand" /> {label}
+              </p>
+              <p className="stat-value">{value}</p>
             </div>
           ))}
         </div>
       )}
 
-      <div className="mt-6 flex flex-wrap gap-2">
-        {tabs.map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)}
-            className={`chip ${tab === t.id ? "chip-active" : ""}`}>
-            {t.label}
-          </button>
-        ))}
+      <div className="no-scrollbar mt-6 flex gap-2 overflow-x-auto" role="tablist" aria-label="Admin sections">
+        {tabs.map((t) => {
+          const Icon = { sellers: I.store, products: I.box, commission: I.scale, settlements: I.wallet }[t.id];
+          return (
+            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+              className={`chip ${tab === t.id ? "chip-active" : ""}`}>
+              <Icon className="h-4 w-4" /> {t.label}
+            </button>
+          );
+        })}
       </div>
       {error && <ErrorNote message={error} />}
       {msg && (
@@ -111,12 +117,14 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
 
       {tab === "sellers" && (
         <section className="mt-6">
+          <SectionTitle>Seller applications</SectionTitle>
           {sellers.length === 0 ? (
-            <EmptyState title="No seller applications" hint="Registered sellers appear here for review." />
+            <EmptyState title="No seller applications" hint="Registered sellers appear here for review." icon={I.store} />
           ) : (
-            <div className="space-y-3">
+            <div className="mt-4 space-y-3">
               {sellers.map((s) => (
                 <div key={s.id} className="card flex flex-wrap items-center gap-4 p-4">
+                  <StoreAvatar name={s.store_name} className="h-11 w-11 rounded-xl text-base" />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{s.store_name}</p>
                     <p className="text-xs text-ink-soft">Seller #{s.id}</p>
@@ -124,14 +132,14 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
                   <StatusBadge status={s.status} />
                   {s.status !== "approved" && (
                     <button className="btn-primary !px-3 !py-1.5 !text-xs" disabled={busy}
-                      onClick={() => act(() => api.post(`/admin/sellers/${s.id}/approve`), "Approved")}>
-                      Approve
+                      onClick={() => act(() => api.post(`/admin/sellers/${s.id}/approve`), "Approved") }>
+                      <I.check className="h-3.5 w-3.5" /> Approve
                     </button>
                   )}
                   {s.status !== "rejected" && (
                     <button className="btn-danger !px-3 !py-1.5 !text-xs" disabled={busy}
-                      onClick={() => act(() => api.post(`/admin/sellers/${s.id}/reject`), "Rejected")}>
-                      Reject
+                      onClick={() => act(() => api.post(`/admin/sellers/${s.id}/reject`), "Rejected") }>
+                      <I.ban className="h-3.5 w-3.5" /> Reject
                     </button>
                   )}
                 </div>
@@ -143,11 +151,9 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
 
       {tab === "products" && (
         <section className="mt-6">
-          <p className="text-sm text-ink-soft">
-            Public catalog (active products). Moderation toggles visibility.
-          </p>
+          <SectionTitle action={<span className="text-sm text-ink-soft">Public catalog · moderation toggles visibility</span>}>Products</SectionTitle>
           {products.length === 0 ? (
-            <EmptyState title="No live products" hint="Products go live when sellers publish them." />
+            <EmptyState title="No live products" hint="Products go live when sellers publish them." icon={I.box} />
           ) : (
             <div className="mt-4 space-y-3">
               {products.map((p) => (
@@ -171,23 +177,23 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
                     }>
                     {p.status === "active" ? "Unpublish" : "Publish"}
                   </button>
-                  <button className="text-sm font-semibold text-ink-soft hover:text-ink"
+                  <button className="inline-flex items-center gap-1 text-sm font-semibold text-ink-soft hover:text-ink"
                     onClick={() => go({ name: "product", id: p.id })}>
-                    View →
+                    View <I.arrowUpRight className="h-4 w-4" />
                   </button>
                 </div>
               ))}
             </div>
           )}
           <button className="btn-ghost mt-4" onClick={() => loadProducts()}>
-            Reload catalog
+            <I.refresh className="h-4 w-4" /> Reload catalog
           </button>
         </section>
       )}
 
       {tab === "commission" && (
-        <section className="card mt-6 max-w-md p-6">
-          <h2 className="font-display text-xl">Marketplace commission</h2>
+        <section className="card mt-6 max-w-md animate-rise p-6">
+          <SectionTitle><I.scale className="mr-1.5 inline h-5 w-5 text-brand" />Marketplace commission</SectionTitle>
           <p className="mt-1 text-sm text-ink-soft">
             Applied to every seller&apos;s net subtotal (after refunds) at checkout.
             Current default: 5%.
@@ -210,8 +216,8 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
       )}
 
       {tab === "settlements" && (
-        <section className="card mt-6 max-w-md p-6">
-          <h2 className="font-display text-xl">Run settlements</h2>
+        <section className="card mt-6 max-w-md animate-rise p-6">
+          <SectionTitle><I.wallet className="mr-1.5 inline h-5 w-5 text-brand" />Run settlements</SectionTitle>
           <p className="mt-1 text-sm text-ink-soft">
             Pays out every seller&apos;s unsettled, paid suborders in one batch. Safe to
             re-run — when nothing is pending it returns a zero-amount batch.
@@ -241,7 +247,7 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
                 setBusy(false);
               }
             }}>
-            {busy ? "Running…" : "Run settlement"}
+            <I.wallet className="h-4 w-4" /> {busy ? "Running…" : "Run settlement"}
           </button>
         </section>
       )}

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { EmptyState, ErrorNote, LoadingNote, StatusBadge } from "../components/ui";
+import { EmptyState, ErrorNote, LoadingNote, PageHeader, SectionTitle, StatusBadge } from "../components/ui";
+import { I } from "../components/icons";
 import { money, type Product } from "../types";
-import { ProductArt } from "./Storefront";
+import { ProductArt, StoreAvatar } from "../components/art";
 
 interface SellerProfile {
   id: number;
@@ -28,11 +29,13 @@ const NEXT: Record<string, string> = {
   shipped: "delivered",
 };
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function StatCard({ label, value, icon: Icon }: { label: string; value: string; icon: (p: { className?: string }) => React.ReactNode }) {
   return (
-    <div className="card p-5">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
-      <p className="font-display mt-1 text-2xl">{value}</p>
+    <div className="stat">
+      <p className="stat-label flex items-center gap-1.5">
+        <Icon className="h-3.5 w-3.5 text-brand" /> {label}
+      </p>
+      <p className="stat-value">{value}</p>
     </div>
   );
 }
@@ -108,11 +111,14 @@ export function SellerDashboard({
 
   if (profile.status !== "approved") {
     return (
-      <div className="card mx-auto mt-8 max-w-lg p-8 text-center animate-rise">
-        <h1 className="font-display text-3xl">{profile.store_name}</h1>
-        <p className="mt-2 text-sm text-ink-soft">
-          Your store application is <StatusBadge status={profile.status} />. An admin
-          reviews every application — you&apos;ll be able to list products as soon as it&apos;s approved.
+      <div className="card mx-auto mt-8 max-w-lg animate-rise p-8 text-center">
+        <StoreAvatar name={profile.store_name} className="mx-auto h-16 w-16 rounded-2xl text-2xl" />
+        <h1 className="font-display mt-4 text-3xl font-semibold tracking-tight">{profile.store_name}</h1>
+        <p className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-sm text-ink-soft">
+          Application status: <StatusBadge status={profile.status} />
+        </p>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ink-soft">
+          An admin reviews every application — you&apos;ll be able to list products as soon as it&apos;s approved.
         </p>
       </div>
     );
@@ -124,37 +130,40 @@ export function SellerDashboard({
 
   return (
     <div className="animate-rise">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl sm:text-4xl">{profile.store_name}</h1>
-          <p className="mt-1 text-sm text-ink-soft">
-            {profile.description || "Your store"} · shipping {money(profile.shipping_flat_cents)}
-            {profile.free_shipping_threshold_cents > 0 &&
-              ` · free over ${money(profile.free_shipping_threshold_cents)}`}
-          </p>
-        </div>
-        <button className="btn-primary" onClick={() => setCreating(true)}>
-          + New product
-        </button>
-      </div>
+      <PageHeader
+        kicker={<span className="inline-flex items-center gap-1.5"><I.store className="h-4 w-4" /> Seller dashboard</span>}
+        title={profile.store_name}
+        action={
+          <button className="btn-primary" onClick={() => setCreating(true)}>
+            <I.plus className="h-4 w-4" /> New product
+          </button>
+        }
+      >
+        <span className="flex items-center gap-1.5">
+          {profile.description || "Your store"}
+          <span aria-hidden>·</span> shipping {money(profile.shipping_flat_cents)}
+          {profile.free_shipping_threshold_cents > 0 && <> · free over {money(profile.free_shipping_threshold_cents)}</>}
+        </span>
+      </PageHeader>
       {error && <ErrorNote message={error} />}
 
       {report && (
-        <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
-          <StatCard label="Gross subtotal" value={money(report.gross_subtotal_cents)} />
-          <StatCard label="Refunded" value={money(report.refunded_cents)} />
-          <StatCard label="Commission" value={money(report.commission_cents)} />
-          <StatCard label="Payable (unsettled)" value={money(report.payable_cents)} />
-          <StatCard label="Settled" value={money(report.settled_cents)} />
+        <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+          <StatCard icon={I.bag} label="Gross subtotal" value={money(report.gross_subtotal_cents)} />
+          <StatCard icon={I.refresh} label="Refunded" value={money(report.refunded_cents)} />
+          <StatCard icon={I.scale} label="Commission" value={money(report.commission_cents)} />
+          <StatCard icon={I.wallet} label="Payable (unsettled)" value={money(report.payable_cents)} />
+          <StatCard icon={I.check} label="Settled" value={money(report.settled_cents)} />
         </div>
       )}
 
       <section className="mt-10">
-        <h2 className="font-display text-2xl">Incoming suborders</h2>
+        <SectionTitle action={<span className="text-sm text-ink-soft">{mySuborders.length} parcel{mySuborders.length !== 1 ? "s" : ""}</span>}>Incoming suborders</SectionTitle>
         {mySuborders.length === 0 ? (
           <EmptyState
             title="No suborders yet"
             hint="When a buyer checks out with your products, their parcel appears here."
+            icon={I.package}
           />
         ) : (
           <div className="mt-4 space-y-3">
@@ -179,7 +188,7 @@ export function SellerDashboard({
                         })
                       )
                     }>
-                    Mark as {NEXT[sub.status]}
+                    <I.truck className="h-3.5 w-3.5" /> Mark as {NEXT[sub.status]}
                   </button>
                 )}
                 {(sub.status === "pending_payment" || sub.status === "confirmed" || sub.status === "preparing") && (
@@ -187,7 +196,7 @@ export function SellerDashboard({
                     onClick={() =>
                       act(() => api.post(`/orders/${orderId}/suborders/${sub.id}/cancel`))
                     }>
-                    Cancel
+                    <I.ban className="h-3.5 w-3.5" /> Cancel
                   </button>
                 )}
               </div>
@@ -197,54 +206,60 @@ export function SellerDashboard({
       </section>
 
       <section className="mt-10">
-        <h2 className="font-display text-2xl">Your products</h2>
+        <SectionTitle action={<span className="text-sm text-ink-soft">{products.length} listed</span>}>Your products</SectionTitle>
         {products.length === 0 ? (
           <EmptyState
             title="No products listed"
             hint="Create your first product to start selling."
+            icon={I.box}
             action={
               <button className="btn-primary" onClick={() => setCreating(true)}>
-                + New product
+                <I.plus className="h-4 w-4" /> New product
               </button>
             }
           />
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {products.map((p) => (
-              <article key={p.id} className="card overflow-hidden">
-                <ProductArt title={p.title} />
-                <div className="p-4">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-display truncate text-lg">{p.title}</h3>
-                    <StatusBadge status={p.status} />
+            {products.map((p) => {
+              const stock = p.variants.reduce((s, v) => s + v.stock, 0);
+              const minPrice = p.variants.length ? Math.min(...p.variants.map((v) => v.price_cents)) : 0;
+              return (
+                <article key={p.id} className="card overflow-hidden">
+                  <ProductArt title={p.title} category={p.category} className="aspect-[4/3] w-full" />
+                  <div className="p-4">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-display min-w-0 flex-1 truncate text-lg font-semibold">{p.title}</h3>
+                      <StatusBadge status={p.status} />
+                    </div>
+                    <p className={`mt-1 flex items-center gap-1 text-xs ${stock === 0 ? "font-semibold text-clay" : "text-ink-soft"}`}>
+                      <I.box className="h-3.5 w-3.5" />
+                      {p.variants.length} variant{p.variants.length !== 1 ? "s" : ""} · {stock} in stock
+                    </p>
+                    <p className="mt-2 text-sm font-semibold">From {money(minPrice)}</p>
+                    <div className="mt-3 flex gap-2">
+                      <button className="btn-ghost !px-3 !py-1.5 !text-xs" disabled={busy}
+                        onClick={() =>
+                          act(() =>
+                            api.patch(`/products/${p.id}`, {
+                              status: p.status === "active" ? "unpublished" : "active",
+                            })
+                          )
+                        }>
+                        {p.status === "active" ? "Unpublish" : "Publish"}
+                      </button>
+                      <button className="btn-danger !px-3 !py-1.5 !text-xs" disabled={busy}
+                        onClick={() => {
+                          if (window.confirm(`Delete "${p.title}"? This cannot be undone.`)) {
+                            act(() => api.delete(`/products/${p.id}`));
+                          }
+                        }}>
+                        <I.trash className="h-3.5 w-3.5" /> Delete
+                      </button>
+                    </div>
                   </div>
-                  <p className="mt-1 text-xs text-ink-soft">
-                    {p.variants.length} variant{p.variants.length !== 1 ? "s" : ""} ·{" "}
-                    {p.variants.reduce((s, v) => s + v.stock, 0)} in stock
-                  </p>
-                  <div className="mt-3 flex gap-2">
-                    <button className="btn-ghost !px-3 !py-1.5 !text-xs" disabled={busy}
-                      onClick={() =>
-                        act(() =>
-                          api.patch(`/products/${p.id}`, {
-                            status: p.status === "active" ? "unpublished" : "active",
-                          })
-                        )
-                      }>
-                      {p.status === "active" ? "Unpublish" : "Publish"}
-                    </button>
-                    <button className="btn-danger !px-3 !py-1.5 !text-xs" disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(`Delete "${p.title}"? This cannot be undone.`)) {
-                          act(() => api.delete(`/products/${p.id}`));
-                        }
-                      }}>
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
@@ -312,8 +327,11 @@ function ProductForm({ onClose, onDone }: { onClose: () => void; onDone: () => P
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-ink/50 p-4 sm:items-center">
-      <form onSubmit={submit} className="card w-full max-w-lg space-y-4 p-6">
-        <h2 className="font-display text-2xl">New product</h2>
+      <form onSubmit={submit} className="card w-full max-w-lg animate-rise space-y-4 p-6">
+        <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-soft text-brand-deep">
+          <I.box className="h-5 w-5" />
+        </span>
+        <h2 className="font-display text-2xl font-semibold tracking-tight">New product</h2>
         {error && <ErrorNote message={error} />}
         <div>
           <label className="label" htmlFor="pf-title">Title</label>
