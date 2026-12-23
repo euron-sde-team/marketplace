@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { api } from "../api";
-import { EmptyState, ErrorNote, StatusBadge } from "../components/ui";
+import { EmptyState, ErrorNote, PageHeader, StatusBadge } from "../components/ui";
+import { I } from "../components/icons";
+import { ProductArt } from "../components/art";
 import { money, type Order, type Suborder } from "../types";
 
 export function OrdersPage({
@@ -48,25 +50,26 @@ export function OrdersPage({
       <EmptyState
         title="No orders yet"
         hint="When you place an order it will show up here, split by seller."
+        icon={I.package}
       />
     );
   }
 
   return (
     <div className="animate-rise">
-      <h1 className="font-display text-3xl sm:text-4xl">
-        {userRole === "seller" ? "Incoming orders" : userRole === "admin" || userRole === "support" ? "All orders" : "My orders"}
-      </h1>
-      <p className="mt-1 text-sm text-ink-soft">
+      <PageHeader kicker={<span className="inline-flex items-center gap-1.5"><I.package className="h-4 w-4" /> Track</span>} title={userRole === "seller" ? "Incoming orders" : userRole === "admin" || userRole === "support" ? "All orders" : "My orders"}>
         Each seller&apos;s items travel as their own suborder with its own status.
-      </p>
+      </PageHeader>
       {error && <ErrorNote message={error} />}
 
       <div className="mt-6 space-y-5">
         {orders.map((order) => (
           <article key={order.id} className="card overflow-hidden">
             <header className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
-              <h2 className="font-display text-lg">Order #{order.id}</h2>
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-cream text-brand-deep">
+                <I.bag className="h-5 w-5" />
+              </span>
+              <h2 className="font-display text-lg font-semibold">Order #{order.id}</h2>
               <StatusBadge status={order.status} />
               {order.coupon && (
                 <span className="badge bg-brand-soft text-brand-deep">{order.coupon}</span>
@@ -75,7 +78,7 @@ export function OrdersPage({
               {userRole === "buyer" && order.status === "pending_payment" && (
                 <button className="btn-danger !px-3 !py-1.5 !text-xs" disabled={busy}
                   onClick={() => act(() => api.post(`/orders/${order.id}/cancel`))}>
-                  Cancel order
+                  <I.ban className="h-3.5 w-3.5" /> Cancel order
                 </button>
               )}
             </header>
@@ -89,13 +92,16 @@ export function OrdersPage({
                     <StatusBadge status={sub.status} />
                     <span className="ml-auto text-sm font-semibold">{money(sub.total_cents)}</span>
                   </div>
-                  <ul className="mt-3 space-y-1 text-sm">
+                  <ul className="mt-3 space-y-2.5 text-sm">
                     {sub.items.map((item) => (
-                      <li key={item.id} className="flex justify-between gap-3">
-                        <span>
+                      <li key={item.id} className="flex items-center gap-3">
+                        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-line">
+                          <ProductArt title={item.title} className="absolute inset-0 h-full w-full" />
+                        </div>
+                        <span className="min-w-0 flex-1 truncate">
                           {item.title} <span className="text-ink-soft">({item.sku}) × {item.quantity}</span>
                         </span>
-                        <span className="shrink-0">{money(item.unit_price_cents * item.quantity)}</span>
+                        <span className="shrink-0 font-medium">{money(item.unit_price_cents * item.quantity)}</span>
                       </li>
                     ))}
                   </ul>
@@ -110,13 +116,13 @@ export function OrdersPage({
                       (sub.status === "pending_payment" || sub.status === "confirmed" || sub.status === "preparing") && (
                         <button className="btn-ghost !px-3 !py-1.5 !text-xs" disabled={busy}
                           onClick={() => act(() => api.post(`/orders/${order.id}/suborders/${sub.id}/cancel`))}>
-                          Cancel this suborder
+                          <I.ban className="h-3.5 w-3.5" /> Cancel this suborder
                         </button>
                       )}
                     {userRole === "buyer" && sub.status === "delivered" && (
                       <button className="btn-ghost !px-3 !py-1.5 !text-xs"
                         onClick={() => setReturning({ orderId: order.id, sub })}>
-                        Request a return
+                        <I.refresh className="h-3.5 w-3.5" /> Request a return
                       </button>
                     )}
                   </div>
@@ -129,8 +135,11 @@ export function OrdersPage({
 
       {returning && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 sm:items-center">
-          <form onSubmit={submitReturn} className="card w-full max-w-md p-6">
-            <h2 className="font-display text-2xl">Return suborder #{returning.sub.id}</h2>
+          <form onSubmit={submitReturn} className="card w-full max-w-md animate-rise p-6">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-soft text-brand-deep">
+              <I.refresh className="h-5 w-5" />
+            </span>
+            <h2 className="font-display mt-4 text-2xl font-semibold tracking-tight">Return suborder #{returning.sub.id}</h2>
             <p className="mt-1 text-sm text-ink-soft">
               The seller reviews returns and decides on a refund.
             </p>

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { api } from "../api";
-import { ErrorNote, EmptyState } from "../components/ui";
+import { ErrorNote, EmptyState, PageHeader, SectionTitle } from "../components/ui";
+import { I } from "../components/icons";
+import { ProductArt } from "../components/art";
 import { money, type CartLine } from "../types";
 import type { View } from "./Account";
 
@@ -36,9 +38,10 @@ export function CartPage({
       <EmptyState
         title="Your cart is empty"
         hint="Add something you like from the storefront — every item ships from its own seller."
+        icon={I.cart}
         action={
           <button className="btn-primary" onClick={() => go({ name: "storefront" })}>
-            Browse the storefront
+            <I.store className="h-4 w-4" /> Browse the storefront
           </button>
         }
       />
@@ -47,15 +50,17 @@ export function CartPage({
 
   return (
     <div className="animate-rise">
-      <h1 className="font-display text-3xl sm:text-4xl">Your cart</h1>
-      <p className="mt-1 text-sm text-ink-soft">
+      <PageHeader kicker={<span className="inline-flex items-center gap-1.5"><I.cart className="h-4 w-4" /> Shopping</span>} title="Your cart">
         One checkout, several sellers. Each seller ships their own parcel.
-      </p>
+      </PageHeader>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
           {cart.map(({ line, maxQty }) => (
-            <div key={line.variant_id} className="card flex flex-wrap items-center gap-4 p-4 sm:p-5">
+            <div key={line.variant_id} className="card flex items-center gap-4 p-4 sm:p-5">
+              <div className="relative hidden h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-line sm:block">
+                <ProductArt title={line.title} className="absolute inset-0 h-full w-full" />
+              </div>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold leading-snug">{line.title}</p>
                 <p className="mt-0.5 text-xs text-ink-soft">SKU {line.sku}</p>
@@ -66,29 +71,31 @@ export function CartPage({
                   </span>
                 </p>
               </div>
-              <div className="flex items-center rounded-full border border-line">
-                <button className="px-3 py-1.5 font-semibold"
+              <div className="flex items-center rounded-full border border-line bg-white">
+                <button className="grid h-9 w-8 place-items-center font-semibold disabled:opacity-40"
+                  disabled={line.quantity <= 1}
                   onClick={() => setQty(line.variant_id, line.quantity - 1)}
-                  aria-label="Decrease quantity">−</button>
-                <span className="w-7 text-center text-sm font-semibold">{line.quantity}</span>
-                <button className="px-3 py-1.5 font-semibold"
+                  aria-label="Decrease quantity"><I.minus className="h-4 w-4" /></button>
+                <span className="w-6 text-center text-sm font-semibold">{line.quantity}</span>
+                <button className="grid h-9 w-8 place-items-center font-semibold disabled:opacity-40"
+                  disabled={line.quantity >= maxQty}
                   onClick={() => setQty(line.variant_id, Math.min(maxQty, line.quantity + 1))}
-                  aria-label="Increase quantity">+</button>
+                  aria-label="Increase quantity"><I.plus className="h-4 w-4" /></button>
               </div>
-              <button className="text-sm font-semibold text-clay hover:underline"
-                onClick={() => remove(line.variant_id)}>
-                Remove
+              <button className="btn-icon shrink-0" title="Remove item"
+                onClick={() => remove(line.variant_id)} aria-label={`Remove ${line.title}`}>
+                <I.trash className="h-4 w-4 text-clay" />
               </button>
             </div>
           ))}
-          <button className="text-sm font-semibold text-ink-soft hover:text-clay"
+          <button className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-clay"
             onClick={clear}>
-            Clear cart
+            <I.trash className="h-4 w-4" /> Clear cart
           </button>
         </div>
 
-        <aside className="card h-fit p-5">
-          <h2 className="font-display text-xl">Order summary</h2>
+        <aside className="card h-fit p-5 lg:sticky lg:top-24">
+          <SectionTitle>Order summary</SectionTitle>
           <div className="mt-3 space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-ink-soft">Subtotal (before coupon)</span>
@@ -117,13 +124,15 @@ export function CartPage({
                 <span className="font-mono font-semibold">WELCOME20</span> (20%).
               </p>
             )}
+          <p className="mt-4 flex gap-2 text-xs leading-relaxed text-ink-soft">
+            <I.info className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep" />
+            Shipping is charged per seller at checkout. Free shipping applies above each seller&apos;s threshold.
+          </p>
           </div>
 
-          <button
-            className="btn-primary mt-6 w-full"
-            onClick={() => go({ name: "checkout" })}
-          >
-            Continue to checkout
+          <button className="btn-primary mt-5 w-full"
+            onClick={() => go({ name: "checkout" })}>
+            Continue to checkout <I.arrowRight className="h-4 w-4" />
           </button>
           {!user && (
             <p className="mt-3 text-center text-xs text-ink-soft">
@@ -157,6 +166,7 @@ export function CheckoutPage({
       <EmptyState
         title="Nothing to check out"
         hint="Your cart is empty. Add a product first, then come back."
+        icon={I.bag}
         action={
           <button className="btn-primary" onClick={() => go({ name: "storefront" })}>
             Browse products
@@ -169,21 +179,23 @@ export function CheckoutPage({
   if (placed) {
     return (
       <div className="mx-auto max-w-lg">
-        <div className="card animate-rise p-8 text-center">
-          <p className="text-5xl" aria-hidden>🎉</p>
-          <h1 className="font-display mt-4 text-3xl">Order placed</h1>
+        <div className="card animate-rise overflow-hidden p-8 text-center">
+          <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+            <I.check className="h-8 w-8" strokeWidth={2.2} />
+          </span>
+          <h1 className="font-display mt-5 text-3xl font-semibold tracking-tight">Order placed</h1>
           <p className="mt-2 text-sm text-ink-soft">
             Order <span className="font-semibold text-ink">#{placed.id}</span> ·{" "}
             <span className="font-semibold text-ink">{money(placed.total)}</span>
           </p>
-          <p className="mt-3 text-sm text-ink-soft">
+          <p className="mt-3 text-sm leading-relaxed text-ink-soft">
             Payment is simulated: the order sits in{" "}
             <span className="font-semibold text-ink">pending payment</span> until the
             payment provider confirms it. Track it in Orders.
           </p>
-          <div className="mt-6 flex justify-center gap-3">
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button className="btn-primary" onClick={() => go({ name: "orders" })}>
-              View my orders
+              <I.package className="h-4 w-4" /> View my orders
             </button>
             <button className="btn-ghost" onClick={() => go({ name: "storefront" })}>
               Keep shopping
@@ -231,16 +243,14 @@ export function CheckoutPage({
 
   return (
     <form onSubmit={submit} className="animate-rise">
-      <h1 className="font-display text-3xl sm:text-4xl">Checkout</h1>
-      <p className="mt-1 text-sm text-ink-soft">
-        Shipping address, optional coupon, then place the order. Stock is reserved
-        the moment you place it.
-      </p>
+      <PageHeader kicker={<span className="inline-flex items-center gap-1.5"><I.truck className="h-4 w-4" /> Almost done</span>} title="Checkout">
+        Shipping address, optional coupon, then place the order. Stock is reserved the moment you place it.
+      </PageHeader>
       {error && <ErrorNote message={error} />}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
         <div className="card space-y-4 p-5 lg:col-span-2">
-          <h2 className="font-display text-xl">Delivery address</h2>
+          <SectionTitle>Delivery address</SectionTitle>
           <div>
             <label className="label" htmlFor="co-name">Full name</label>
             <input id="co-name" className="input" value={address.name} onChange={set("name")} required />
@@ -277,12 +287,15 @@ export function CheckoutPage({
           </div>
         </div>
 
-        <aside className="card h-fit p-5">
-          <h2 className="font-display text-xl">Review</h2>
-          <ul className="mt-3 space-y-2 text-sm">
+        <aside className="card h-fit p-5 lg:sticky lg:top-24">
+          <SectionTitle>Review</SectionTitle>
+          <ul className="mt-4 space-y-3">
             {cart.map(({ line }) => (
-              <li key={line.variant_id} className="flex justify-between gap-3">
-                <span className="min-w-0 truncate">
+              <li key={line.variant_id} className="flex items-center gap-3 text-sm">
+                <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-line">
+                  <ProductArt title={line.title} className="absolute inset-0 h-full w-full" />
+                </div>
+                <span className="min-w-0 flex-1 truncate">
                   {line.title} <span className="text-ink-soft">× {line.quantity}</span>
                 </span>
                 <span className="shrink-0 font-semibold">
@@ -305,7 +318,7 @@ export function CheckoutPage({
           </button>
           <button type="button" className="btn-ghost mt-2 w-full"
             onClick={() => go({ name: "cart" })}>
-            Back to cart
+            <I.arrowLeft className="h-4 w-4" /> Back to cart
           </button>
         </aside>
       </div>
