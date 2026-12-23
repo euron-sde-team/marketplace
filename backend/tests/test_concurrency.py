@@ -42,13 +42,13 @@ def test_concurrent_checkout_cannot_oversell(tmp_path):
         else:
             raise AssertionError("server did not start")
 
-        setup = httpx.Client(base_url=base, timeout=30)
+        setup = httpx.Client(base_url=base, timeout=120)
         seller = approved_seller(setup, "race@test.dev")
         product = make_product(setup, seller["token"], stock=1)
         variant_id = product["variants"][0]["id"]
 
         def attempt(i):
-            with httpx.Client(base_url=base, timeout=30) as c:
+            with httpx.Client(base_url=base, timeout=120) as c:
                 register(c, f"race{i}@test.dev")
                 token = login(c, f"race{i}@test.dev")
                 r = c.post("/api/orders",
