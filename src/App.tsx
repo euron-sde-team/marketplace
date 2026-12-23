@@ -1,122 +1,231 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import { api, clearSession, getStoredUser } from "./api";
+import { Header, AuthPage, SellApplyGate, type View } from "./pages/Account";
+import { Storefront, ProductDetail } from "./pages/Storefront";
+import { CartPage, CheckoutPage, type CartEntry } from "./pages/Cart";
+import { OrdersPage } from "./pages/Orders";
+import { SellerDashboard } from "./pages/Seller";
+import { AdminPage } from "./pages/Admin";
+import { StorefrontPage } from "./pages/Store";
+import { ErrorNote, LoadingNote } from "./components/ui";
+import type { Order, Product, User, Variant } from "./types";
 
-function App() {
-  const [count, setCount] = useState(0)
+function useCart() {
+  const [entries, setEntries] = useState<CartEntry[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("marketplace.cart") ?? "[]");
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem("marketplace.cart", JSON.stringify(entries));
+  }, [entries]);
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+  const add = (product: Product, variant: Variant, qty: number) => {
+    setEntries((prev) => {
+      const existing = prev.find((e) => e.line.variant_id === variant.id);
+      if (existing) {
+        return prev.map((e) =>
+          e.line.variant_id === variant.id
+            ? { ...e, line: { ...e.line, quantity: Math.min(variant.stock, e.line.quantity + qty) } }
+            : e
+        );
+      }
+      return [
+        ...prev,
+        {
+          line: {
+            variant_id: variant.id,
+            title: product.title,
+            sku: variant.sku,
+            unit_price_cents: Math.round((variant.price_cents * (100 - variant.discount_percent)) / 100),
+            quantity: Math.min(variant.stock, qty),
+          },
+          maxQty: variant.stock,
+        },
+      ];
+    });
+  };
+  const setQty = (variantId: number, qty: number) =>
+    setEntries((prev) =>
+      qty <= 0
+        ? prev.filter((e) => e.line.variant_id !== variantId)
+        : prev.map((e) =>
+            e.line.variant_id === variantId ? { ...e, line: { ...e.line, quantity: qty } } : e
+          )
+    );
+  const remove = (variantId: number) =>
+    setEntries((prev) => prev.filter((e) => e.line.variant_id !== variantId));
+  const clear = () => setEntries([]);
+  return { entries, add, setQty, remove, clear };
 }
 
-export default App
+export default function App() {
+  const [view, setView] = useState<View>({ name: "storefront" });
+  const [user, setUser] = useState<User | null>(() => getStoredUser() as User | null);
+  const [product, setProduct] = useState<Product | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [ordersError, setOrdersError] = useState("");
+  const [applyGate, setApplyGate] = useState(false);
+  const cart = useCart();
+
+  const cartCount = cart.entries.reduce((s, e) => s + e.line.quantity, 0);
+
+  const go = (v: View) => {
+    window.scrollTo({ top: 0 });
+    setView(v);
+    if (v.name === "orders") void refreshOrders();
+  };
+
+  async function refreshOrders() {
+    setOrdersError("");
+    try {
+      setOrders(await api.get<Order[]>("/orders"));
+    } catch (e) {
+      setOrdersError(e instanceof Error ? e.message : "Failed to load orders");
+    }
+  }
+
+  function logout() {
+    clearSession();
+    setUser(null);
+    setOrders([]);
+    setView({ name: "storefront" });
+  }
+
+  function selectProduct(p: Product) {
+    setProduct(p);
+    go({ name: "product", id: p.id });
+  }
+
+  function render() {
+    switch (view.name) {
+      case "storefront":
+        return <Storefront onSelect={selectProduct} />;
+      case "product":
+        if (!product) return <LoadingNote />;
+        return (
+          <ProductDetail
+            product={product}
+            onBack={() => go({ name: "storefront" })}
+            onAdd={(variant, qty) => cart.add(product, variant, qty)}
+          />
+        );
+      case "cart":
+        return (
+          <CartPage
+            cart={cart.entries}
+            setQty={cart.setQty}
+            remove={cart.remove}
+            clear={cart.clear}
+            go={go}
+            user={!!user}
+          />
+        );
+      case "checkout":
+        if (!user) {
+          return (
+            <div className="mx-auto max-w-lg text-center">
+              <h1 className="font-display text-3xl">Sign in to check out</h1>
+              <p className="mt-2 text-sm text-ink-soft">
+                Your cart is saved — sign in and you&apos;ll land back at checkout.
+              </p>
+              <button className="btn-primary mt-5" onClick={() => go({ name: "auth" })}>
+                Sign in
+              </button>
+            </div>
+          );
+        }
+        return <CheckoutPage cart={cart.entries} clear={cart.clear} go={go} />;
+      case "orders":
+        if (!user) {
+          return (
+            <div className="mx-auto max-w-lg text-center">
+              <h1 className="font-display text-3xl">Sign in to see orders</h1>
+              <button className="btn-primary mt-5" onClick={() => go({ name: "auth" })}>
+                Sign in
+              </button>
+            </div>
+          );
+        }
+        return (
+          <>
+            {ordersError && <ErrorNote message={ordersError} />}
+            <OrdersPage orders={orders} refresh={refreshOrders} userRole={user.role} />
+          </>
+        );
+      case "auth":
+        return <AuthPage go={go} onSignedIn={setUser} />;
+      case "sell":
+        if (!user) {
+          return (
+            <div className="mx-auto max-w-lg text-center">
+              <h1 className="font-display text-3xl">Sell on Marketplace</h1>
+              <p className="mt-2 text-sm text-ink-soft">
+                Create a seller account, then apply for a store.
+              </p>
+              <button className="btn-primary mt-5" onClick={() => go({ name: "auth" })}>
+                Sign in or register
+              </button>
+            </div>
+          );
+        }
+        if (user.role !== "seller") {
+          return (
+            <div className="card mx-auto mt-8 max-w-lg p-8 text-center animate-rise">
+              <h1 className="font-display text-3xl">Seller access</h1>
+              <p className="mt-2 text-sm text-ink-soft">
+                Your account is <span className="font-semibold">{user.role}</span>. Seller
+                dashboards are for accounts registered as sellers.
+              </p>
+            </div>
+          );
+        }
+        return applyGate ? (
+          <SellApplyGate go={go} onApplied={() => setApplyGate(false)} />
+        ) : (
+          <SellerDashboard onNotSeller={() => setApplyGate(true)} />
+        );
+      case "admin":
+        return user?.role === "admin" ? (
+          <AdminPage go={go} />
+        ) : (
+          <div className="mx-auto max-w-lg text-center">
+            <h1 className="font-display text-3xl">Admin only</h1>
+            <p className="mt-2 text-sm text-ink-soft">Sign in as an admin account.</p>
+            <button className="btn-primary mt-5" onClick={() => go({ name: "auth" })}>
+              Sign in
+            </button>
+          </div>
+        );
+      case "support":
+        return user?.role === "support" || user?.role === "admin" ? (
+          <>
+            {ordersError && <ErrorNote message={ordersError} />}
+            <OrdersPage orders={orders} refresh={refreshOrders} userRole={user?.role} />
+          </>
+        ) : (
+          <div className="mx-auto max-w-lg text-center">
+            <h1 className="font-display text-3xl">Support only</h1>
+            <p className="mt-2 text-sm text-ink-soft">Sign in as a support account.</p>
+            <button className="btn-primary mt-5" onClick={() => go({ name: "auth" })}>
+              Sign in
+            </button>
+          </div>
+        );
+      case "store":
+        return <StorefrontPage sellerId={view.sellerId} onSelect={selectProduct} go={go} />;
+    }
+  }
+
+  return (
+    <div className="min-h-screen">
+      <Header view={view} go={go} user={user} onLogout={logout} cartCount={cartCount} />
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">{render()}</main>
+      <footer className="border-t border-line py-6 text-center text-xs text-ink-soft">
+        Marketplace · independent sellers, one checkout · stock-safe, idempotent orders
+      </footer>
+    </div>
+  );
+}
