@@ -49,6 +49,19 @@ Seeded automatically on first start (webhook secret: `test-secret`):
 
 Register your own accounts from the UI — role is chosen at registration (buyer, seller, support).
 
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/01-storefront.png" alt="Storefront"><br><sub><b>Storefront.</b> Hero search, category filters and the product grid with sale badges and per-variant pricing.</sub></td>
+    <td width="50%"><img src="docs/assets/screenshots/02-sign-in.png" alt="Sign in"><br><sub><b>Sign in.</b> One account system for buyers, sellers, support and admins — the role decides what you see.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/03-seller-dashboard.png" alt="Seller dashboard"><br><sub><b>Seller dashboard.</b> Your store's products, fulfilment queue and payout report — scoped to your store only.</sub></td>
+    <td width="50%"><img src="docs/assets/screenshots/04-admin-console.png" alt="Admin console"><br><sub><b>Admin console.</b> Seller approvals, product moderation, commission rate and settlement runs.</sub></td>
+  </tr>
+</table>
+
 ## Quick start
 
 Requires Node 20+ and Python 3.12+.
@@ -146,3 +159,14 @@ Issues and pull requests welcome. Keep changes small and focused; run the backen
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
+
+---
+
+<h3 align="center">Built with Euron Code</h3>
+
+<p align="center">This repository was built with <b><a href="https://euron.one/code-agent">Euron Code</a></b>, the terminal coding agent for Euron students — from the people who build these platforms. If you like how this repository is built, come and see what we build with it.</p>
+
+<p align="center">
+  <a href="https://euron.one"><img src="https://img.shields.io/badge/Euron-learn_with_industry_experts-6d28d9?style=flat" alt="Euron"></a>
+  <a href="https://www.instagram.com/euron_official"><img src="https://img.shields.io/badge/Instagram-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram"></a>
+</p>
