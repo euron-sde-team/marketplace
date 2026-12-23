@@ -13,13 +13,28 @@
   --color-brand-soft: #fef3c7;
   --color-sage: #3f6212;
   --color-clay: #b91c1c;
+  --color-plum: #5b4f8c;
+  --color-forest: #4d7c6f;
   --shadow-card: 0 1px 2px rgb(28 25 23 / 0.06), 0 8px 24px rgb(28 25 23 / 0.06);
   --shadow-lift: 0 2px 4px rgb(28 25 23 / 0.08), 0 16px 40px rgb(28 25 23 / 0.12);
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-paper text-ink font-sans antialiased;
+  }
+  ::selection {
+    background: var(--color-brand-soft);
+    color: var(--color-brand-deep);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -35,7 +50,11 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
     font-weight: 600;
-    transition: color, background-color, border-color, opacity 150ms ease;
+    transition: color, background-color, border-color, opacity, transform, box-shadow 150ms ease;
+    cursor: pointer;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
   }
   .btn:focus-visible {
     outline: 2px solid var(--color-brand);
@@ -45,21 +64,43 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
-
-  .btn-primary {
-    @apply bg-brand text-white hover:bg-brand-deep;
+  .btn-sm {
+    padding-block: 0.375rem;
+    padding-inline: 0.875rem;
+    font-size: 0.8125rem;
   }
-
+  .btn-primary {
+    @apply bg-brand text-white hover:bg-brand-deep shadow-sm;
+  }
+  .btn-dark {
+    @apply bg-ink text-paper hover:bg-stone-800 shadow-sm;
+  }
   .btn-ghost {
     @apply bg-white text-ink border border-line hover:border-ink/30;
   }
-
   .btn-danger {
     @apply bg-clay text-white hover:bg-red-800;
   }
-}
+  .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.5rem;
+    width: 2.5rem;
+    border-radius: 9999px;
+    border: 1px solid var(--color-line);
+    background: #fff;
+    color: var(--color-ink);
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  .btn-icon:hover {
+    border-color: rgb(28 25 23 / 0.35);
+  }
+  .btn-icon:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
 
-@layer components {
   .font-display {
     font-family: var(--font-display);
   }
@@ -81,11 +122,25 @@
   }
 
   .chip {
-    @apply inline-flex items-center rounded-full px-3 py-1 text-sm border border-line bg-white transition hover:border-brand hover:text-brand-deep cursor-pointer;
+    @apply inline-flex shrink-0 items-center rounded-full px-3 py-1.5 text-sm border border-line bg-white transition hover:border-brand hover:text-brand-deep cursor-pointer;
   }
 
   .chip-active {
     @apply bg-ink text-paper border-ink hover:text-paper;
+  }
+
+  .kicker {
+    @apply inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-brand;
+  }
+
+  .stat {
+    @apply bg-white rounded-2xl border border-line shadow-card p-4 sm:p-5;
+  }
+  .stat-label {
+    @apply text-xs font-semibold uppercase tracking-wider text-ink-soft;
+  }
+  .stat-value {
+    @apply mt-1 font-display text-2xl sm:text-3xl font-semibold;
   }
 }
 
@@ -95,4 +150,33 @@
 }
 .animate-rise {
   animation: rise 0.35s ease both;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fade {
+  animation: fade-in 0.3s ease both;
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--color-cream) 25%, #fbf8f1 50%, var(--color-cream) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-rise,
+  .animate-fade,
+  .skeleton {
+    animation: none;
+  }
 }
