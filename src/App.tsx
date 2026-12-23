@@ -7,7 +7,8 @@ import { OrdersPage } from "./pages/Orders";
 import { SellerDashboard } from "./pages/Seller";
 import { AdminPage } from "./pages/Admin";
 import { StorefrontPage } from "./pages/Store";
-import { ErrorNote, LoadingNote } from "./components/ui";
+import { ErrorNote, Logo, LoadingNote, TrustRow } from "./components/ui";
+import { I } from "./components/icons";
 import type { Order, Product, User, Variant } from "./types";
 
 function useCart() {
@@ -223,8 +224,20 @@ export default function App() {
     <div className="min-h-screen">
       <Header view={view} go={go} user={user} onLogout={logout} cartCount={cartCount} />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">{render()}</main>
-      <footer className="border-t border-line py-6 text-center text-xs text-ink-soft">
-        Marketplace · independent sellers, one checkout · stock-safe, idempotent orders
+      <footer className="mt-16 border-t border-line bg-cream/60">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+          <TrustRow />
+          <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-line pt-6">
+            <Logo />
+            <p className="text-xs leading-relaxed text-ink-soft sm:max-w-md">
+              Independent sellers, one checkout. Stock-safe and idempotent orders, per-seller
+              shipping, and payouts through settlement batches.
+            </p>
+            <p className="ml-auto inline-flex items-center gap-1.5 text-xs text-ink-soft">
+              <I.shield className="h-3.5 w-3.5 text-brand-deep" /> Simulated payments — no real charges
+            </p>
+          </div>
+        </div>
       </footer>
     </div>
   );
