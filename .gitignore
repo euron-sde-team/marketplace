@@ -3,4 +3,6 @@ dist/
 backend/.venv/
 backend/data/
 *.db
+__pycache__/
+*.py[cod]
 .DS_Store
