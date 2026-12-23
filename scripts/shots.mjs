@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdir, writeFile } from "node:fs/promises";
 
-const BASE = "http://127.0.0.1:5174/";
+const BASE = "http://localhost:5174/";
 const CDP = 9373;
 const OUT = "/Users/aashishjha/Desktop/Euron-code-projects/marketplace/docs/assets/screenshots/";
 await mkdir(OUT, { recursive: true });
