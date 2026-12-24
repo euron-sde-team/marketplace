@@ -7,7 +7,7 @@ import { fetchMe, login, register } from "./auth";
 import type { User } from "../types";
 
 export type View =
-  | { name: "storefront" }
+  | { name: "storefront"; wish?: boolean }
   | { name: "product"; id: number }
   | { name: "cart" }
   | { name: "checkout" }
@@ -47,12 +47,14 @@ export function Header({
   user,
   onLogout,
   cartCount,
+  wishlistCount = 0,
 }: {
   view: View;
   go: (v: View) => void;
   user: User | null;
   onLogout: () => void;
   cartCount: number;
+  wishlistCount?: number;
 }) {
   const items: { v: View; label: string }[] = [{ v: { name: "storefront" }, label: "Shop" }];
   if (user) items.push({ v: { name: "orders" }, label: "Orders" });
@@ -87,6 +89,19 @@ export function Header({
             })}
           </nav>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <button
+              onClick={() => go({ name: "storefront", wish: true })}
+              aria-label={`Wishlist, ${wishlistCount} saved item${wishlistCount === 1 ? "" : "s"}`}
+              className="relative inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2 text-sm font-semibold transition hover:border-clay/50 hover:text-clay sm:px-4"
+            >
+              <I.heart className="h-4.5 w-4.5" />
+              <span className="hidden sm:inline">Wishlist</span>
+              {wishlistCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-clay px-1 text-[11px] font-bold text-white">
+                  {wishlistCount}
+                </span>
+              )}
+            </button>
             <button
               onClick={() => go({ name: "cart" })}
               aria-label={`Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}`}
