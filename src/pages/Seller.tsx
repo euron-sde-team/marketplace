@@ -53,6 +53,7 @@ export function SellerDashboard({
   const [orders, setOrders] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [orderFilter, setOrderFilter] = useState<"all" | "action" | "transit" | "done">("all");
 
   async function loadAll() {
     const me = await api.get<SellerProfile>("/sellers/me");
@@ -127,6 +128,16 @@ export function SellerDashboard({
   const mySuborders = orders.flatMap((o) =>
     o.suborders.map((s: any) => ({ orderId: o.id, sub: s }))
   );
+  const FOCUS: Record<string, string[]> = {
+    all: [],
+    action: ["pending_payment", "confirmed", "preparing"],
+    transit: ["shipped"],
+    done: ["delivered", "cancelled", "returned"],
+  };
+  const shownSuborders =
+    orderFilter === "all"
+      ? mySuborders
+      : mySuborders.filter(({ sub }: any) => FOCUS[orderFilter].includes(sub.status));
 
   return (
     <div className="animate-rise">
@@ -159,15 +170,44 @@ export function SellerDashboard({
 
       <section className="mt-10">
         <SectionTitle action={<span className="text-sm text-ink-soft">{mySuborders.length} parcel{mySuborders.length !== 1 ? "s" : ""}</span>}>Incoming suborders</SectionTitle>
+        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter suborders by status">
+          {(
+            [
+              ["all", "All"],
+              ["action", "Needs action"],
+              ["transit", "In transit"],
+              ["done", "Completed"],
+            ] as const
+          ).map(([value, label]) => {
+            const count =
+              value === "all"
+                ? mySuborders.length
+                : mySuborders.filter(({ sub }: any) => FOCUS[value].includes(sub.status)).length;
+            return (
+              <button
+                key={value}
+                onClick={() => setOrderFilter(value)}
+                aria-pressed={orderFilter === value}
+                className={`chip shrink-0 ${orderFilter === value ? "chip-active" : ""}`}
+              >
+                {label} <span className="opacity-70">({count})</span>
+              </button>
+            );
+          })}
+        </div>
         {mySuborders.length === 0 ? (
           <EmptyState
             title="No suborders yet"
             hint="When a buyer checks out with your products, their parcel appears here."
             icon={I.package}
           />
+        ) : shownSuborders.length === 0 ? (
+          <p className="mt-4 rounded-2xl bg-cream p-8 text-center text-sm text-ink-soft">
+            No parcels in this view.
+          </p>
         ) : (
           <div className="mt-4 space-y-3">
-            {mySuborders.map(({ orderId, sub }: any) => (
+            {shownSuborders.map(({ orderId, sub }: any) => (
               <div key={sub.id} className="card flex flex-wrap items-center gap-4 p-4">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">
@@ -231,9 +271,10 @@ export function SellerDashboard({
                       <h3 className="font-display min-w-0 flex-1 truncate text-lg font-semibold">{p.title}</h3>
                       <StatusBadge status={p.status} />
                     </div>
-                    <p className={`mt-1 flex items-center gap-1 text-xs ${stock === 0 ? "font-semibold text-clay" : "text-ink-soft"}`}>
+                    <p className={`mt-1 flex items-center gap-1 text-xs ${stock === 0 ? "font-semibold text-clay" : stock <= 5 ? "font-semibold text-clay" : "text-ink-soft"}`}>
                       <I.box className="h-3.5 w-3.5" />
                       {p.variants.length} variant{p.variants.length !== 1 ? "s" : ""} · {stock} in stock
+                      {stock > 0 && stock <= 5 && " · low stock"}
                     </p>
                     <p className="mt-2 text-sm font-semibold">From {money(minPrice)}</p>
                     <div className="mt-3 flex gap-2">

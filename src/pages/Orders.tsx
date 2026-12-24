@@ -18,6 +18,18 @@ export function OrdersPage({
   const [returning, setReturning] = useState<{ orderId: number; sub: Suborder } | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<"all" | "active" | "delivered" | "cancelled">("all");
+
+  const shownOrders =
+    filter === "all"
+      ? orders
+      : orders.filter((o) =>
+          filter === "active"
+            ? !["delivered", "cancelled", "refunded"].includes(o.status)
+            : filter === "delivered"
+              ? o.status === "delivered"
+              : ["cancelled", "refunded"].includes(o.status)
+        );
 
   async function act(fn: () => Promise<unknown>) {
     setError("");
@@ -61,9 +73,33 @@ export function OrdersPage({
         Each seller&apos;s items travel as their own suborder with its own status.
       </PageHeader>
       {error && <ErrorNote message={error} />}
+      <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter orders by status">
+        {(
+          [
+            ["all", "All"],
+            ["active", "Active"],
+            ["delivered", "Delivered"],
+            ["cancelled", "Cancelled"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            onClick={() => setFilter(value)}
+            aria-pressed={filter === value}
+            className={`chip shrink-0 ${filter === value ? "chip-active" : ""}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
+      {shownOrders.length === 0 ? (
+        <p className="mt-6 rounded-2xl bg-cream p-8 text-center text-sm text-ink-soft">
+          No {filter === "all" ? "" : filter} orders.
+        </p>
+      ) : (
       <div className="mt-6 space-y-5">
-        {orders.map((order) => (
+        {shownOrders.map((order) => (
           <article key={order.id} className="card overflow-hidden">
             <header className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-cream text-brand-deep">
@@ -132,6 +168,7 @@ export function OrdersPage({
           </article>
         ))}
       </div>
+      )}
 
       {returning && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 sm:items-center">
