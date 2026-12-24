@@ -30,8 +30,15 @@ export function CartPage({
     (s, e) => s + e.line.unit_price_cents * e.line.quantity,
     0
   );
-  const [coupon, setCoupon] = useState("");
-  const [showHint, setShowHint] = useState(false);
+  const [coupon, setCoupon] = useState(() => localStorage.getItem("marketplace.coupon") ?? "");
+  const [saved, setSaved] = useState(false);
+
+  const applyCoupon = () => {
+    const code = coupon.trim().toUpperCase();
+    if (!code) return;
+    localStorage.setItem("marketplace.coupon", code);
+    setSaved(true);
+  };
 
   if (cart.length === 0) {
     return (
@@ -111,23 +118,23 @@ export function CartPage({
             <label className="label" htmlFor="cart-coupon">Coupon code</label>
             <div className="flex gap-2">
               <input id="cart-coupon" className="input uppercase" value={coupon}
-                onChange={(e) => setCoupon(e.target.value)} placeholder="TRY SAVE10" />
-              <button className="btn-ghost shrink-0"
-                onClick={() => setShowHint(true)}>
-                Apply
+                onChange={(e) => { setCoupon(e.target.value); setSaved(false); }}
+                placeholder="TRY SAVE10" />
+              <button className="btn-ghost shrink-0" onClick={applyCoupon}>
+                {saved ? <><I.check className="h-4 w-4" /> Saved</> : "Apply"}
               </button>
             </div>
-            {showHint && (
-              <p className="mt-2 rounded-xl bg-cream px-3 py-2 text-xs text-ink-soft">
-                Coupons are checked at checkout. Demo codes:{" "}
-                <span className="font-mono font-semibold">SAVE10</span> (10%) and{" "}
+            {saved ? (
+              <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                <span className="font-mono font-semibold">{coupon.trim().toUpperCase()}</span> is
+                saved and will be applied at checkout (checked by the server).
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-ink-soft">
+                Demo codes: <span className="font-mono font-semibold">SAVE10</span> (10%) and{" "}
                 <span className="font-mono font-semibold">WELCOME20</span> (20%).
               </p>
             )}
-          <p className="mt-4 flex gap-2 text-xs leading-relaxed text-ink-soft">
-            <I.info className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep" />
-            Shipping is charged per seller at checkout. Free shipping applies above each seller&apos;s threshold.
-          </p>
           </div>
 
           <button className="btn-primary mt-5 w-full"
@@ -155,7 +162,7 @@ export function CheckoutPage({
   go: (v: View) => void;
 }) {
   const [address, setAddress] = useState({ name: "", line1: "", line2: "", city: "", state: "", pincode: "" });
-  const [coupon, setCoupon] = useState("");
+  const [coupon, setCoupon] = useState(() => localStorage.getItem("marketplace.coupon") ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [placed, setPlaced] = useState<{ id: number; total: number } | null>(null);
@@ -231,6 +238,8 @@ export function CheckoutPage({
         { "Idempotency-Key": idempotencyKey }
       );
       setPlaced({ id: res.id, total: res.total_cents });
+      localStorage.removeItem("marketplace.coupon");
+      setCoupon("");
       clear();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout failed");
