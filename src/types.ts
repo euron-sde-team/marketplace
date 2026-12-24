@@ -69,3 +69,17 @@ export const money = (cents: number) =>
 
 export const priceOf = (v: Variant) =>
   Math.round((v.price_cents * (100 - v.discount_percent)) / 100);
+
+/** Display price range over in-stock variants (all variants when none are in stock). */
+export const priceRange = (p: Product): { min: number; max: number } => {
+  const available = p.variants.filter((v) => v.stock > 0);
+  const pool = available.length ? available : p.variants;
+  const prices = pool.map(priceOf);
+  return prices.length ? { min: Math.min(...prices), max: Math.max(...prices) } : { min: 0, max: 0 };
+};
+
+/** Best (largest) discount percent among a product's variants. */
+export const bestDiscount = (p: Product) => Math.max(0, ...p.variants.map((v) => v.discount_percent));
+
+/** Cheapest variant that still has stock, if any. */
+export const firstInStock = (p: Product) => p.variants.find((v) => v.stock > 0);
