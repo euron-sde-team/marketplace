@@ -3,7 +3,7 @@ import { api } from "../api";
 import { EmptyState, ErrorNote, LoadingNote, PageHeader, SectionTitle, StatusBadge } from "../components/ui";
 import { I } from "../components/icons";
 import { money, type Product } from "../types";
-import { StoreAvatar } from "../components/art";
+import { ProductArt, StoreAvatar } from "../components/art";
 
 interface SellerRow {
   id: number;
@@ -29,6 +29,7 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const [productQuery, setProductQuery] = useState("");
 
   async function load() {
     const [s, o] = await Promise.all([
@@ -38,6 +39,21 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
     setSellers(s);
     setOverview(o);
   }
+
+  async function loadProducts() {
+    try {
+      setProducts(await api.get<Product[]>("/catalog/products?limit=200"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load products");
+    }
+  }
+
+  // Load the products tab the first time it opens — previously it only
+  // fetched after an action, so the first open showed a misleading empty state.
+  useEffect(() => {
+    if (tab === "products" && products.length === 0) void loadProducts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
 
   useEffect(() => {
     load().catch((e) => setError(e instanceof Error ? e.message : "Failed to load admin data"));
@@ -152,39 +168,65 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
       {tab === "products" && (
         <section className="mt-6">
           <SectionTitle action={<span className="text-sm text-ink-soft">Public catalog · moderation toggles visibility</span>}>Products</SectionTitle>
-          {products.length === 0 ? (
-            <EmptyState title="No live products" hint="Products go live when sellers publish them." icon={I.box} />
-          ) : (
-            <div className="mt-4 space-y-3">
-              {products.map((p) => (
-                <div key={p.id} className="card flex flex-wrap items-center gap-4 p-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{p.title}</p>
-                    <p className="text-xs text-ink-soft">
-                      {p.category} · Seller #{p.seller_id} · {p.variants.length} variants
-                    </p>
+          <div className="mt-4 flex items-center gap-2 rounded-full border border-line bg-white px-3 py-2">
+            <I.search className="h-4 w-4 text-ink-soft" />
+            <input
+              aria-label="Search products"
+              className="w-full bg-transparent text-sm outline-none placeholder:text-ink-soft/60"
+              placeholder="Search by title, category or seller…"
+              value={productQuery}
+              onChange={(e) => setProductQuery(e.target.value)}
+            />
+          </div>
+          {(() => {
+            const q = productQuery.trim().toLowerCase();
+            const shown = q
+              ? products.filter(
+                  (p) =>
+                    p.title.toLowerCase().includes(q) ||
+                    p.category.toLowerCase().includes(q) ||
+                    String(p.seller_id) === q
+                )
+              : products;
+            return shown.length === 0 ? (
+              <EmptyState
+                title={q ? `No products match “${productQuery}”` : "No live products"}
+                hint={q ? "Try a different title or category." : "Products go live when sellers publish them."}
+                icon={I.box}
+              />
+            ) : (
+              <div className="mt-4 space-y-3">
+                {shown.map((p) => (
+                  <div key={p.id} className="card flex flex-wrap items-center gap-4 p-4">
+                    <ProductArt title={p.title} category={p.category} className="h-12 w-16 shrink-0 rounded-lg border border-line" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">{p.title}</p>
+                      <p className="text-xs text-ink-soft">
+                        {p.category} · Seller #{p.seller_id} · {p.variants.length} variants
+                      </p>
+                    </div>
+                    <StatusBadge status={p.status} />
+                    <button className="btn-ghost !px-3 !py-1.5 !text-xs" disabled={busy}
+                      onClick={() =>
+                        act(
+                          () =>
+                            api.post(`/admin/products/${p.id}/moderate`, {
+                              action: p.status === "active" ? "unpublish" : "publish",
+                            }),
+                          p.status === "active" ? "Unpublished" : "Published"
+                        )
+                      }>
+                      {p.status === "active" ? "Unpublish" : "Publish"}
+                    </button>
+                    <button className="inline-flex items-center gap-1 text-sm font-semibold text-ink-soft hover:text-ink"
+                      onClick={() => go({ name: "product", id: p.id })}>
+                      View <I.arrowUpRight className="h-4 w-4" />
+                    </button>
                   </div>
-                  <StatusBadge status={p.status} />
-                  <button className="btn-ghost !px-3 !py-1.5 !text-xs" disabled={busy}
-                    onClick={() =>
-                      act(
-                        () =>
-                          api.post(`/admin/products/${p.id}/moderate`, {
-                            action: p.status === "active" ? "unpublish" : "publish",
-                          }),
-                        p.status === "active" ? "Unpublished" : "Published"
-                      )
-                    }>
-                    {p.status === "active" ? "Unpublish" : "Publish"}
-                  </button>
-                  <button className="inline-flex items-center gap-1 text-sm font-semibold text-ink-soft hover:text-ink"
-                    onClick={() => go({ name: "product", id: p.id })}>
-                    View <I.arrowUpRight className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            );
+          })()}
           <button className="btn-ghost mt-4" onClick={() => loadProducts()}>
             <I.refresh className="h-4 w-4" /> Reload catalog
           </button>
@@ -253,12 +295,4 @@ export function AdminPage({ go }: { go: (v: any) => void }) {
       )}
     </div>
   );
-
-  async function loadProducts() {
-    try {
-      setProducts(await api.get<Product[]>("/catalog/products?limit=200"));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load products");
-    }
-  }
 }
