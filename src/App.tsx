@@ -10,6 +10,8 @@ import { StorefrontPage } from "./pages/Store";
 import { ErrorNote, Logo, LoadingNote, TrustRow } from "./components/ui";
 import { I } from "./components/icons";
 import type { Order, Product, User, Variant } from "./types";
+import { priceOf } from "./types";
+import { useWishlist } from "./wishlist";
 
 function useCart() {
   const [entries, setEntries] = useState<CartEntry[]>(() => {
@@ -40,7 +42,7 @@ function useCart() {
             variant_id: variant.id,
             title: product.title,
             sku: variant.sku,
-            unit_price_cents: Math.round((variant.price_cents * (100 - variant.discount_percent)) / 100),
+            unit_price_cents: priceOf(variant),
             quantity: Math.min(variant.stock, qty),
           },
           maxQty: variant.stock,
@@ -70,6 +72,7 @@ export default function App() {
   const [ordersError, setOrdersError] = useState("");
   const [applyGate, setApplyGate] = useState(false);
   const cart = useCart();
+  const wishlist = useWishlist();
 
   const cartCount = cart.entries.reduce((s, e) => s + e.line.quantity, 0);
 
@@ -100,10 +103,22 @@ export default function App() {
     go({ name: "product", id: p.id });
   }
 
+  function openStore(sellerId: number) {
+    go({ name: "store", sellerId });
+  }
+
   function render() {
     switch (view.name) {
       case "storefront":
-        return <Storefront onSelect={selectProduct} />;
+        return (
+          <Storefront
+            key={view.wish ? "wish" : "all"}
+            initialWishlistOnly={view.wish === true}
+            onSelect={selectProduct}
+            onQuickAdd={(product, variant) => cart.add(product, variant, 1)}
+            wishlist={wishlist}
+          />
+        );
       case "product":
         if (!product) return <LoadingNote />;
         return (
@@ -111,6 +126,9 @@ export default function App() {
             product={product}
             onBack={() => go({ name: "storefront" })}
             onAdd={(variant, qty) => cart.add(product, variant, qty)}
+            onOpenStore={openStore}
+            wishlisted={wishlist.has(product.id)}
+            onToggleWishlist={wishlist.toggle}
           />
         );
       case "cart":
@@ -216,13 +234,21 @@ export default function App() {
           </div>
         );
       case "store":
-        return <StorefrontPage sellerId={view.sellerId} onSelect={selectProduct} go={go} />;
+        return (
+          <StorefrontPage
+            sellerId={view.sellerId}
+            onSelect={selectProduct}
+            go={go}
+            onQuickAdd={(product, variant) => cart.add(product, variant, 1)}
+            wishlist={wishlist}
+          />
+        );
     }
   }
 
   return (
     <div className="min-h-screen">
-      <Header view={view} go={go} user={user} onLogout={logout} cartCount={cartCount} />
+      <Header view={view} go={go} user={user} onLogout={logout} cartCount={cartCount} wishlistCount={wishlist.ids.length} />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">{render()}</main>
       <footer className="mt-16 border-t border-line bg-cream/60">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">

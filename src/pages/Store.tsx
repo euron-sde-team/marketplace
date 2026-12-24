@@ -3,7 +3,7 @@ import { api } from "../api";
 import { ErrorNote, LoadingNote, ProductThumb, SectionTitle, TrustRow } from "../components/ui";
 import { I } from "../components/icons";
 import { StoreAvatar } from "../components/art";
-import { type Product } from "../types";
+import { type Product, type Variant } from "../types";
 import { ProductCard } from "./Storefront";
 import type { View } from "./Account";
 
@@ -16,10 +16,14 @@ export function StorefrontPage({
   sellerId,
   onSelect,
   go,
+  onQuickAdd,
+  wishlist,
 }: {
   sellerId: number;
   onSelect: (p: Product) => void;
   go: (v: View) => void;
+  onQuickAdd?: (product: Product, variant: Variant) => void;
+  wishlist?: { ids: number[]; toggle: (p: Product) => void };
 }) {
   const [data, setData] = useState<StorefrontData | null>(null);
   const [error, setError] = useState("");
@@ -77,7 +81,14 @@ export function StorefrontPage({
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {data.products.map((p) => (
-            <ProductCard key={p.id} product={p} onSelect={onSelect} />
+            <ProductCard
+              key={p.id}
+              product={p}
+              onSelect={onSelect}
+              onQuickAdd={onQuickAdd}
+              wishlisted={wishlist?.ids.includes(p.id)}
+              onToggleWishlist={wishlist?.toggle}
+            />
           ))}
         </div>
       )}

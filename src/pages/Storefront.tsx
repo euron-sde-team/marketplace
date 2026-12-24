@@ -1,73 +1,107 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import { money, priceOf, type Product, type Variant } from "../types";
+import { bestDiscount, firstInStock, money, priceOf, priceRange, type Product, type Variant } from "../types";
 import { I } from "../components/icons";
 import { ProductArt } from "../components/art";
-import { EmptyState, ErrorNote, LoadingNote, ProductThumb, SectionTitle, Stars, TrustRow } from "../components/ui";
+import { EmptyState, ErrorNote, LoadingNote, ProductThumb, SectionTitle, TrustRow } from "../components/ui";
 
 export function ProductCard({
   product,
   onSelect,
+  onQuickAdd,
+  wishlisted = false,
+  onToggleWishlist,
 }: {
   product: Product;
   onSelect: (p: Product) => void;
+  onQuickAdd?: (product: Product, variant: Variant) => void;
+  wishlisted?: boolean;
+  onToggleWishlist?: (p: Product) => void;
 }) {
-  const priced = product.variants.map(priceOf);
-  const cheapest = Math.min(...priced);
-  const dearest = Math.max(...priced);
-  const bestDiscount = Math.max(...product.variants.map((v) => v.discount_percent), 0);
-  const inStock = product.variants.some((v) => v.stock > 0);
-  const rating = 3.6 + ((product.id * 7) % 14) / 10; // deterministic demo rating
-  const reviews = 12 + ((product.id * 37) % 240);
+  const { min, max } = priceRange(product);
+  const discount = bestDiscount(product);
+  const quick = firstInStock(product);
+  const [justAdded, setJustAdded] = useState(false);
+
+  useEffect(() => {
+    if (!justAdded) return;
+    const t = setTimeout(() => setJustAdded(false), 1500);
+    return () => clearTimeout(t);
+  }, [justAdded]);
+
   return (
-    <button
-      onClick={() => onSelect(product)}
-      className="card group relative overflow-hidden text-left transition duration-200 hover:-translate-y-1 hover:shadow-lift focus-visible:outline-2 focus-visible:outline-brand"
-      aria-label={`${product.title} — ${money(cheapest)}`}
-    >
-      <ProductThumb title={product.title} category={product.category}>
-        {bestDiscount > 0 && inStock && (
-          <span className="badge absolute left-3 top-3 bg-clay text-white shadow-sm">
-            −{bestDiscount}%
-          </span>
-        )}
-        {!inStock && (
-          <span className="badge absolute left-3 top-3 bg-ink text-paper shadow-sm">Sold out</span>
-        )}
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-2 items-center justify-center bg-ink/85 py-2 text-xs font-semibold text-paper opacity-0 backdrop-blur transition duration-200 group-hover:translate-y-0 group-hover:opacity-100">
-          View product <I.arrowRight className="ml-1.5 h-3.5 w-3.5" />
-        </span>
-      </ProductThumb>
+    <article className="card group relative overflow-hidden transition duration-200 hover:-translate-y-1 hover:shadow-lift">
+      <button
+        onClick={() => onSelect(product)}
+        aria-label={`${product.title} — ${money(min)}`}
+        className="block w-full text-left focus-visible:outline-2 focus-visible:outline-brand"
+      >
+        <ProductThumb title={product.title} category={product.category}>
+          {discount > 0 && quick && (
+            <span className="badge absolute left-3 top-3 bg-clay text-white shadow-sm">
+              −{discount}%
+            </span>
+          )}
+          {!quick && (
+            <span className="badge absolute left-3 top-3 bg-ink text-paper shadow-sm">Sold out</span>
+          )}
+        </ProductThumb>
+      </button>
+
+      {onToggleWishlist && (
+        <button
+          onClick={() => onToggleWishlist(product)}
+          aria-pressed={wishlisted}
+          aria-label={`${wishlisted ? "Remove" : "Save"} ${product.title} ${wishlisted ? "from" : "to"} wishlist`}
+          className={`absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full border shadow-sm transition ${
+            wishlisted
+              ? "border-clay bg-clay text-white"
+              : "border-line bg-white/90 text-ink hover:border-clay/50 hover:text-clay"
+          }`}
+        >
+          <I.heart className="h-4 w-4" strokeWidth={wishlisted ? 2 : 1.7} />
+        </button>
+      )}
+
       <div className="p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-deep">
-            {product.category}
-          </p>
-          <span className="inline-flex items-center gap-1 text-xs text-ink-soft">
-            <Stars value={rating} className="h-3.5 w-3.5" />
-            <span className="sr-only">Rated {rating.toFixed(1)} of 5</span>
-            ({reviews})
-          </span>
-        </div>
-        <h3 className="mt-1.5 line-clamp-2 font-display text-lg font-semibold leading-snug">
-          {product.title}
-        </h3>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-deep">
+          {product.category}
+        </p>
+        <button onClick={() => onSelect(product)} className="mt-1.5 block text-left focus-visible:outline-2 focus-visible:outline-brand">
+          <h3 className="line-clamp-2 font-display text-lg font-semibold leading-snug">{product.title}</h3>
+        </button>
         <p className="mt-1 line-clamp-1 text-sm text-ink-soft">
           {product.description || "From an independent seller."}
         </p>
-        <p className="mt-3 text-base font-semibold">
-          {cheapest === dearest ? money(cheapest) : `${money(cheapest)} – ${money(dearest)}`}
-          {bestDiscount > 0 && (
-            <span className="ml-1.5 text-xs font-normal text-ink-soft line-through">
+        <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 text-base font-semibold">
+          {min === max ? money(min) : `${money(min)} – ${money(max)}`}
+          {discount > 0 && (
+            <span className="text-xs font-normal text-ink-soft line-through">
               {money(Math.min(...product.variants.map((v) => v.price_cents)))}
             </span>
           )}
-          <span className="ml-1.5 text-xs font-normal text-ink-soft">
+          <span className="text-xs font-normal text-ink-soft">
             · {product.variants.length} option{product.variants.length !== 1 ? "s" : ""}
           </span>
         </p>
+        {quick && onQuickAdd && (
+          <button
+            onClick={() => {
+              onQuickAdd(product, quick);
+              setJustAdded(true);
+            }}
+            aria-label={`Add ${product.title} (${quick.sku}) to cart`}
+            className={`btn ${justAdded ? "btn-dark" : "btn-primary"} btn-sm mt-3 w-full`}
+          >
+            {justAdded ? (
+              <><I.check className="h-4 w-4" /> Added to cart</>
+            ) : (
+              <><I.bag className="h-4 w-4" /> Quick add — {quick.sku}</>
+            )}
+          </button>
+        )}
       </div>
-    </button>
+    </article>
   );
 }
 
@@ -134,13 +168,21 @@ function CategoryRail({
 
 export function Storefront({
   onSelect,
+  onQuickAdd,
+  wishlist,
+  initialWishlistOnly = false,
 }: {
   onSelect: (p: Product) => void;
+  onQuickAdd: (product: Product, variant: Variant) => void;
+  wishlist: { ids: number[]; toggle: (p: Product) => void };
+  initialWishlistOnly?: boolean;
 }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [query, setQuery] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
+  const [wishlistOnly, setWishlistOnly] = useState(initialWishlistOnly);
   const [sort, setSort] = useState("newest");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -156,7 +198,7 @@ export function Storefront({
       setLoading(true);
       setError(null);
       const params = new URLSearchParams({ sort });
-      if (query.trim()) params.set("q", query.trim());
+      if (appliedQuery.trim()) params.set("q", appliedQuery.trim());
       if (category) params.set("category", category);
       try {
         setProducts(await api.get<Product[]>(`/catalog/products?${params}`));
@@ -167,14 +209,15 @@ export function Storefront({
       }
     }, 250);
     return () => clearTimeout(t);
-  }, [query, category, sort]);
+  }, [appliedQuery, category, sort]);
 
-  const featured = useMemo(() => products.find((p) => p.variants.some((v) => v.discount_percent > 0)) ?? products[0], [products]);
+  const featured = useMemo(() => products.find((p) => bestDiscount(p) > 0) ?? products[0], [products]);
   const counts = useMemo(() => {
     const out: Record<string, number> = {};
     for (const p of products) out[p.category] = (out[p.category] ?? 0) + 1;
     return out;
   }, [products]);
+  const visible = wishlistOnly ? products.filter((p) => wishlist.ids.includes(p.id)) : products;
 
   return (
     <div>
@@ -194,7 +237,11 @@ export function Storefront({
           </p>
           <form
             className="mt-7 flex max-w-md items-center gap-2 rounded-full border border-white/15 bg-white/10 p-1.5 backdrop-blur"
-            onSubmit={(e) => e.preventDefault()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setAppliedQuery(query);
+              document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
             role="search"
           >
             <I.search className="ml-3 h-5 w-5 shrink-0 text-paper/60" />
@@ -252,7 +299,7 @@ export function Storefront({
         </div>
       </div>
 
-      <div className="sticky top-[4.25rem] z-20 -mx-4 mt-8 border-y border-line bg-paper/90 px-4 py-3 backdrop-blur sm:-mx-0 sm:rounded-2xl sm:border sm:px-4">
+      <div id="results" className="sticky top-16 z-20 -mx-4 mt-8 scroll-mt-24 border-y border-line bg-paper/90 px-4 py-3 backdrop-blur sm:-mx-0 sm:rounded-2xl sm:border sm:px-4 md:top-[4.25rem]">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 rounded-full border border-line bg-white px-3 py-2">
             <I.search className="h-4 w-4 text-ink-soft" />
@@ -260,12 +307,30 @@ export function Storefront({
               aria-label="Filter products"
               className="w-44 bg-transparent text-sm outline-none placeholder:text-ink-soft/60 sm:w-56"
               placeholder="Filter results…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              value={appliedQuery}
+              onChange={(e) => setAppliedQuery(e.target.value)}
             />
+            {appliedQuery && (
+              <button
+                onClick={() => setAppliedQuery("")}
+                aria-label="Clear search"
+                className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-cream text-ink-soft hover:text-ink"
+              >
+                <I.x className="h-3 w-3" />
+              </button>
+            )}
           </div>
+          {wishlistOnly && (
+            <button
+              onClick={() => setWishlistOnly(false)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-sm font-medium text-paper"
+            >
+              <I.heart className="h-4 w-4" /> Wishlist ({wishlist.ids.length})
+              <I.x className="h-3.5 w-3.5" />
+            </button>
+          )}
           <span className="hidden text-sm text-ink-soft md:inline">
-            {query || category ? "Showing results for your filters" : "All categories"}
+            {appliedQuery || category ? "Showing results for your filters" : "All categories"}
           </span>
           <label className="ml-auto flex items-center gap-2 text-sm text-ink-soft">
             <I.filter className="h-4 w-4" /> Sort
@@ -286,24 +351,40 @@ export function Storefront({
       {error && <ErrorNote message={error} />}
       {loading ? (
         <LoadingNote />
-      ) : products.length === 0 ? (
+      ) : visible.length === 0 ? (
         <EmptyState
-          title="Nothing on this shelf"
-          hint="Try a different search or category — sellers add new stock all the time."
-          icon={I.search}
+          title={wishlistOnly ? "Wishlist is empty" : "Nothing on this shelf"}
+          hint={
+            wishlistOnly
+              ? "Tap the heart on any product to save it here for later."
+              : "Try a different search or category — sellers add new stock all the time."
+          }
+          icon={wishlistOnly ? I.heart : I.search}
           action={
             <button
               className="btn-primary"
-              onClick={() => { setQuery(""); setCategory(null); }}
+              onClick={() => {
+                setQuery("");
+                setAppliedQuery("");
+                setCategory(null);
+                setWishlistOnly(false);
+              }}
             >
-              Clear filters
+              {wishlistOnly ? "Browse everything" : "Clear filters"}
             </button>
           }
         />
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {products.map((p) => (
-            <ProductCard key={p.id} product={p} onSelect={onSelect} />
+          {visible.map((p) => (
+            <ProductCard
+              key={p.id}
+              product={p}
+              onSelect={onSelect}
+              onQuickAdd={onQuickAdd}
+              wishlisted={wishlist.ids.includes(p.id)}
+              onToggleWishlist={wishlist.toggle}
+            />
           ))}
         </div>
       )}
@@ -327,10 +408,16 @@ export function ProductDetail({
   product,
   onBack,
   onAdd,
+  onOpenStore,
+  wishlisted = false,
+  onToggleWishlist,
 }: {
   product: Product;
   onBack: () => void;
   onAdd: (variant: Variant, quantity: number) => void;
+  onOpenStore: (sellerId: number) => void;
+  wishlisted?: boolean;
+  onToggleWishlist?: (p: Product) => void;
 }) {
   const [selected, setSelected] = useState<Variant | null>(product.variants[0] ?? null);
   const [quantity, setQuantity] = useState(1);
@@ -342,8 +429,6 @@ export function ProductDetail({
     setAdded(false);
   }, [product]);
 
-  const rating = 3.6 + ((product.id * 7) % 14) / 10;
-  const reviews = 12 + ((product.id * 37) % 240);
   const inStock = selected && selected.stock > 0;
 
   return (
@@ -380,11 +465,28 @@ export function ProductDetail({
           <h1 className="font-display mt-2 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
             {product.title}
           </h1>
-          <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
-            <Stars value={rating} />
-            <span>{rating.toFixed(1)} · {reviews} reviews</span>
+          <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
+            <button
+              onClick={() => onOpenStore(product.seller_id)}
+              className="inline-flex items-center gap-1.5 font-semibold text-brand-deep hover:underline"
+            >
+              <I.store className="h-4 w-4" /> Visit store #{product.seller_id}
+            </button>
             <span aria-hidden>·</span>
-            <span>Store #{product.seller_id}</span>
+            <span>{product.variants.length} option{product.variants.length !== 1 ? "s" : ""}</span>
+            {onToggleWishlist && (
+              <>
+                <span aria-hidden>·</span>
+                <button
+                  onClick={() => onToggleWishlist(product)}
+                  aria-pressed={wishlisted}
+                  className={`inline-flex items-center gap-1.5 font-semibold ${wishlisted ? "text-clay" : "text-brand-deep hover:underline"}`}
+                >
+                  <I.heart className="h-4 w-4" strokeWidth={wishlisted ? 2 : 1.7} />
+                  {wishlisted ? "Saved to wishlist" : "Save to wishlist"}
+                </button>
+              </>
+            )}
           </p>
           <p className="mt-4 leading-relaxed text-ink-soft">{product.description}</p>
 
